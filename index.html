@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<title>Müzik Çalar</title>
+<meta name="claude:search" content="Bilgisayardaki mp3 dosyalarını çalan basit müzik çalar. Dosyaları sürükleyip bırakırsın veya seçersin; çalma listesi, ileri/geri, karıştır, tekrar, ses ayarı ve ses görselleştirici var. Koyu temalı, Spotify veya YouTube Music benzeri bir görünüm.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f4f7;--panel:#fff;--text:#16161d;--mute:#6b6b78;--acc:#e8334a;--line:#e3e3ea;--hover:#f0f0f5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0e13;--panel:#17171f;--text:#f1f1f5;--mute:#8d8d9b;--acc:#ff4d63;--line:#26262f;--hover:#20202a}}
+:root[data-theme="dark"]{--bg:#0e0e13;--panel:#17171f;--text:#f1f1f5;--mute:#8d8d9b;--acc:#ff4d63;--line:#26262f;--hover:#20202a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+.app{flex:1;display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.2fr);gap:16px;padding:16px;min-height:0}
+@media(max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;min-height:0}
+.now{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px;text-align:center}
+.cover{width:min(220px,60%);aspect-ratio:1;border-radius:20px;background:linear-gradient(135deg,var(--acc),#6a4dff);display:grid;place-items:center;font-size:72px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.cover.play{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.03)}}
+canvas{width:100%;max-width:340px;height:48px}
+.title{font-size:18px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{color:var(--mute);font-size:13px}
+.bar{display:flex;align-items:center;gap:8px;width:100%;max-width:380px;font-size:12px;color:var(--mute)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:5px;background:var(--line);flex:1;outline:none;cursor:pointer;accent-color:var(--acc)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--acc)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--acc)}
+.ctrl{display:flex;align-items:center;gap:10px}
+button{background:none;border:0;color:var(--text);cursor:pointer;font-size:20px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center}
+button:hover{background:var(--hover)}
+button.on{color:var(--acc)}
+button.main{background:var(--acc);color:#fff;width:56px;height:56px;font-size:24px}
+button.main:hover{filter:brightness(1.08)}
+.vol{display:flex;align-items:center;gap:8px;width:100%;max-width:200px}
+.list{display:flex;flex-direction:column;overflow:hidden}
+.head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:600}
+.add{background:var(--acc);color:#fff;font-size:14px;width:auto;height:36px;padding:0 16px;border-radius:18px}
+.items{flex:1;overflow-y:auto;padding:6px}
+.it{display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;cursor:pointer}
+.it:hover{background:var(--hover)}
+.it.cur{background:var(--hover);color:var(--acc)}
+.it .n{width:22px;text-align:center;color:var(--mute);font-size:13px}
+.it .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.it .x{width:28px;height:28px;font-size:14px;color:var(--mute)}
+.empty{height:100%;display:grid;place-items:center;text-align:center;color:var(--mute);padding:24px;line-height:1.6}
+.drop{outline:2px dashed var(--acc);outline-offset:-8px}
+.hint{text-align:center;color:var(--mute);font-size:12px;padding:0 0 10px}
+.app{grid-template-rows:minmax(0,1fr)}
+.now{justify-content:safe center;overflow-y:auto}
+.now>*{flex-shrink:0}
+.cover{width:min(220px,60%,28vh)}
+@media(max-width:760px){body{display:block;height:auto}.app{grid-template-rows:auto minmax(360px,auto)}.cover{width:min(180px,50%)}}
+.pl{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);align-items:center}
+select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit;font-size:13px}
+.pl select{flex:1;min-width:0}
+.pl button{width:34px;height:34px;font-size:15px;flex-shrink:0}
+.it select{width:52px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <section class="card now">
+    <div class="cover" id="cover">🎵</div>
+    <canvas id="viz" width="340" height="48"></canvas>
+    <div><div class="title" id="title">Çalınacak şarkı yok</div><div class="sub" id="sub">mp3 dosyalarını ekle</div></div>
+    <div class="bar"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Süre"><span id="dur">0:00</span></div>
+    <div class="ctrl">
+      <button id="shuf" title="Karıştır">🔀</button>
+      <button id="prev" title="Önceki">⏮</button>
+      <button id="play" class="main" title="Çal / Duraklat">▶</button>
+      <button id="next" title="Sonraki">⏭</button>
+      <button id="rep" title="Tekrar">🔁</button>
+    </div>
+    <div class="vol"><span>🔈</span><input type="range" id="vol" min="0" max="100" value="80" aria-label="Ses"></div>
+  </section>
+  <section class="card list">
+    <div class="head"><span id="count">Çalma Listesi</span><button class="add" id="addBtn">+ Müzik Ekle</button></div>
+    <div class="pl">
+      <select id="lists" aria-label="Liste seç"></select>
+      <button id="newList" title="Yeni liste">➕</button>
+      <button id="renList" title="Listeyi yeniden adlandır">✏️</button>
+      <button id="delList" title="Listeyi sil">🗑️</button>
+    </div>
+    <div class="items" id="items"><div class="empty">Henüz müzik yok.<br>“+ Müzik Ekle” butonuna bas<br>veya mp3 dosyalarını buraya sürükle.</div></div>
+  </section>
+</div>
+<div class="hint">Boşluk: çal/duraklat · ← → : 5 sn atla · Shift + ← → : önceki/sonraki · Dosyaları pencereye sürükleyip bırakabilirsin</div>
+<input type="file" id="file" accept="audio/*,.mp3" multiple="" hidden="">
+<audio id="au" preload="metadata"></audio>
+<script>
+const $=id=>document.getElementById(id), au=$('au');
+let songs=new Map(), lists=[], view='all', playing='all', curId=null, shuffle=false, repeat=0; // repeat: 0 kapalı, 1 liste, 2 tek
+let db=null, url=null;
+const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const clean=n=>n.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ');
+const getList=id=>lists.find(l=>l.id===id);
+const ids=v=>v==='all'?[...songs.keys()]:(getList(v)?.songs||[]);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+// Kalıcı depo (IndexedDB)
+const wait=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+function write(store,fn){
+  if(!db)return;
+  const fail=()=>alert('Kaydedilemedi. Diskte yer olmayabilir; bu değişiklik sayfa kapanınca kaybolabilir.');
+  try{const t=db.transaction(store,'readwrite');t.onabort=fail;fn(t.objectStore(store))}catch(_){fail()}
+}
+const saveLists=()=>write('meta',o=>o.put(lists,'lists'));
+async function start(){
+  try{
+    const r=indexedDB.open('muzik-calar',1);
+    r.onupgradeneeded=()=>{r.result.createObjectStore('songs',{keyPath:'id'});r.result.createObjectStore('meta')};
+    db=await wait(r);
+    const all=await wait(db.transaction('songs').objectStore('songs').getAll());
+    all.sort((a,b)=>a.added-b.added).forEach(x=>songs.set(x.id,x));
+    lists=await wait(db.transaction('meta').objectStore('meta').get('lists'))||[];
+    navigator.storage?.persist?.();
+  }catch(_){alert('Tarayıcı depolamaya izin vermiyor, şarkılar kaydedilmeyecek.')}
+  render();
+}
+
+function addFiles(files){
+  const arr=[...files].filter(f=>f.type.startsWith('audio/')||/\.(mp3|wav|ogg|m4a|flac|aac)$/i.test(f.name));
+  const target=getList(view);
+  arr.forEach((f,i)=>{
+    const name=clean(f.name);
+    let x=[...songs.values()].find(s=>s.name===name&&s.blob.size===f.size);
+    if(!x){x={id:uid(),name,blob:f,added:Date.now()+i};songs.set(x.id,x);write('songs',o=>o.put(x))}
+    if(target&&!target.songs.includes(x.id))target.songs.push(x.id);
+  });
+  if(target)saveLists();
+  if(!curId&&ids(view).length){playing=view;load(ids(view)[0],true)}
+  render();
+}
+function render(){
+  const sel=$('lists');
+  sel.innerHTML='';
+  sel.add(new Option('Tüm Şarkılar','all'));
+  lists.forEach(l=>sel.add(new Option(l.name,l.id)));
+  sel.value=view;
+  $('renList').disabled=$('delList').disabled=view==='all';
+  const q=ids(view);
+  $('count').textContent='Çalma Listesi'+(q.length?' ('+q.length+')':'');
+  const box=$('items');
+  if(!q.length){box.innerHTML='<div class="empty">Bu listede müzik yok.<br>“+ Müzik Ekle” butonuna bas, mp3 sürükle<br>veya “Tüm Şarkılar”dan ➕ ile ekle.</div>';return}
+  const top=box.scrollTop;
+  box.innerHTML='';
+  q.forEach((id,i)=>{
+    const d=document.createElement('div'), on=id===curId;
+    d.className='it'+(on?' cur':'');
+    d.innerHTML='<span class="n">'+(on&&!au.paused?'▶':i+1)+'</span><span class="t"></span><button class="x" title="Kaldır">✕</button>';
+    d.querySelector('.t').textContent=songs.get(id).name;
+    d.onclick=()=>{playing=view;load(id,true)};
+    if(lists.length){
+      const m=document.createElement('select');m.title='Listeye ekle';
+      m.add(new Option('➕',''));
+      lists.forEach(l=>m.add(new Option(l.name+(l.songs.includes(id)?' ✓':''),l.id)));
+      m.onclick=e=>e.stopPropagation();
+      m.onchange=()=>{const l=getList(m.value);if(l&&!l.songs.includes(id)){l.songs.push(id);saveLists()}render()};
+      d.insertBefore(m,d.querySelector('.x'));
+    }
+    d.querySelector('.x').onclick=e=>{e.stopPropagation();remove(id)};
+    box.appendChild(d);
+  });
+  box.scrollTop=top;
+}
+function remove(id){
+  const l=getList(view);
+  if(!l&&!confirm('Şarkı tamamen silinsin mi?'))return;
+  if(l){l.songs=l.songs.filter(x=>x!==id)}
+  else{
+    songs.delete(id);write('songs',o=>o.delete(id));
+    lists.forEach(x=>x.songs=x.songs.filter(y=>y!==id));
+    if(id===curId)stop();
+  }
+  saveLists();info();render();
+}
+function stop(){
+  au.pause();au.removeAttribute('src');au.load();curId=null;
+  $('cur').textContent=$('dur').textContent='0:00';$('seek').value=0;info();
+}
+function load(id,play){
+  curId=id;
+  if(url)URL.revokeObjectURL(url);
+  url=URL.createObjectURL(songs.get(id).blob);
+  au.src=url;info();
+  if(play)au.play().catch(()=>{});
+  render();
+}
+$('lists').onchange=e=>{view=e.target.value;render()};
+$('newList').onclick=()=>{
+  const n=prompt('Yeni listenin adı:')?.trim();if(!n)return;
+  const l={id:uid(),name:n,songs:[]};lists.push(l);view=l.id;saveLists();render();
+};
+$('renList').onclick=()=>{
+  const l=getList(view), n=l&&prompt('Yeni ad:',l.name)?.trim();if(!n)return;
+  l.name=n;saveLists();render();
+};
+$('delList').onclick=()=>{
+  const l=getList(view);if(!l||!confirm('“'+l.name+'” listesi silinsin mi? Şarkılar silinmez.'))return;
+  lists=lists.filter(x=>x!==l);if(playing===l.id)playing='all';view='all';saveLists();info();render();
+};
+function info(){
+  const s=songs.get(curId), q=ids(playing), i=q.indexOf(curId);
+  $('title').textContent=s?s.name:'Çalınacak şarkı yok';
+  $('sub').textContent=s?(i<0?'':'Parça '+(i+1)+' / '+q.length):'mp3 dosyalarını ekle';
+  document.title=s?s.name+' · Müzik Çalar':'Müzik Çalar';
+  if('mediaSession' in navigator&&s)navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:'Müzik Çalar'});
+}
+function go(dir){
+  const q=ids(playing);
+  if(!q.length)return;
+  const i=q.indexOf(curId);
+  let n;
+  if(shuffle&&q.length>1){do{n=Math.floor(Math.random()*q.length)}while(n===i)}
+  else n=(i+dir+q.length)%q.length;
+  load(q[n],true);
+}
+function toggle(){
+  if(!curId){
+    const q=ids(view);
+    if(!q.length){$('file').click();return}
+    playing=view;initAudio();load(q[0],true);return;
+  }
+  initAudio();
+  au.paused?au.play().catch(()=>{}):au.pause();
+}
+au.onplay=au.onpause=()=>{$('play').textContent=au.paused?'▶':'⏸';$('cover').classList.toggle('play',!au.paused);render()};
+au.onended=()=>{
+  if(repeat===2){au.currentTime=0;au.play();return}
+  if(!shuffle&&repeat===0&&ids(playing).indexOf(curId)===ids(playing).length-1){au.pause();au.currentTime=0;return}
+  go(1);
+};
+au.ontimeupdate=()=>{
+  $('cur').textContent=fmt(au.currentTime);
+  if(au.duration&&!seeking)$('seek').value=au.currentTime/au.duration*1000;
+};
+au.onloadedmetadata=()=>{$('dur').textContent=fmt(au.duration)};
+let seeking=false;
+$('seek').oninput=()=>{seeking=true;if(au.duration)$('cur').textContent=fmt($('seek').value/1000*au.duration)};
+$('seek').onchange=()=>{if(au.duration)au.currentTime=$('seek').value/1000*au.duration;seeking=false};
+$('vol').oninput=e=>{au.volume=e.target.value/100;try{localStorage.setItem('vol',e.target.value)}catch(_){}};
+try{const v=localStorage.getItem('vol');if(v!==null)$('vol').value=v}catch(_){}
+au.volume=$('vol').value/100;
+
+$('play').onclick=toggle;
+$('next').onclick=()=>go(1);
+$('prev').onclick=()=>{if(au.currentTime>3)au.currentTime=0;else go(-1)};
+$('shuf').onclick=e=>{shuffle=!shuffle;e.currentTarget.classList.toggle('on',shuffle)};
+$('rep').onclick=e=>{repeat=(repeat+1)%3;const b=e.currentTarget;b.textContent=repeat===2?'🔂':'🔁';b.classList.toggle('on',repeat>0)};
+$('addBtn').onclick=()=>$('file').click();
+$('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+
+const app=$('app');
+['dragenter','dragover'].forEach(ev=>window.addEventListener(ev,e=>{e.preventDefault();app.classList.add('drop')}));
+['dragleave','drop'].forEach(ev=>window.addEventListener(ev,e=>{e.preventDefault();app.classList.remove('drop')}));
+window.addEventListener('drop',e=>{if(e.dataTransfer)addFiles(e.dataTransfer.files)});
+
+window.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT'&&e.target.type!=='range')return;
+  if(e.code==='Space'){e.preventDefault();toggle()}
+  else if(e.code==='ArrowRight'){e.preventDefault();e.shiftKey?go(1):au.currentTime+=5}
+  else if(e.code==='ArrowLeft'){e.preventDefault();e.shiftKey?go(-1):au.currentTime-=5}
+});
+if('mediaSession' in navigator){
+  navigator.mediaSession.setActionHandler('play',toggle);
+  navigator.mediaSession.setActionHandler('pause',toggle);
+  navigator.mediaSession.setActionHandler('nexttrack',()=>go(1));
+  navigator.mediaSession.setActionHandler('previoustrack',()=>go(-1));
+}
+
+// Görselleştirici
+let ctx,an,data,started=false;
+function initAudio(){
+  if(started)return;started=true;
+  try{
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const src=ctx.createMediaElementSource(au);
+    an=ctx.createAnalyser();an.fftSize=64;data=new Uint8Array(an.frequencyBinCount);
+    src.connect(an);an.connect(ctx.destination);
+    draw();
+  }catch(_){}
+}
+au.addEventListener('play',()=>{initAudio();if(ctx&&ctx.state==='suspended')ctx.resume()});
+function draw(){
+  requestAnimationFrame(draw);
+  const c=$('viz'),g=c.getContext('2d');
+  g.clearRect(0,0,c.width,c.height);
+  an.getByteFrequencyData(data);
+  const n=data.length,w=c.width/n;
+  g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#e8334a';
+  for(let i=0;i<n;i++){const h=Math.max(2,data[i]/255*c.height);g.fillRect(i*w+1,c.height-h,w-3,h)}
+}
+start();
+</script>
+
+
+</body></html>
